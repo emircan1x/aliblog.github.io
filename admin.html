@@ -6,7 +6,7 @@
   <style>
     body { font-family: 'Segoe UI', Arial, sans-serif; background: #0f0f0f; color: #fff; padding: 20px; max-width: 700px; margin: auto; }
     .card { background: #1a1a1a; padding: 20px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #2a2a2a; }
-    h2, h3 { margin-top: 0; color: #f1f1f1; }
+    h3 { margin-top: 0; color: #f1f1f1; }
     label { display: block; font-size: 13px; color: #aaa; margin-bottom: 5px; }
     input, select, textarea {
       width: 100%; padding: 10px; margin-bottom: 15px; border-radius: 6px;
@@ -21,7 +21,7 @@
     .btn-green { background: #28a745; color: white; }
     .btn-red { background: #dc3545; color: white; }
     .btn-blue { background: #007bff; color: white; }
-    #status-bar { padding: 10px; border-radius: 6px; background: #222; margin-bottom: 15px; font-size: 14px; text-align: center; }
+    #status-bar { padding: 12px; border-radius: 6px; background: #222; margin-bottom: 15px; font-size: 14px; text-align: center; font-weight: bold; }
   </style>
 </head>
 <body>
@@ -33,7 +33,7 @@
     <label>Video Linkleri (Her satıra bir tane .mp4 linki yazın, sırayla oynar):</label>
     <textarea id="playlistInput" rows="4">https://archive.org</textarea>
     
-    <label>Alt Kayan Duyuru Bandı (KJ - Boş bırakılırsa gizlenir):</label>
+    <label>Alt Kayan Duyuru Bandı (Boş bırakılırsa gizlenir):</label>
     <input type="text" id="altyazi" placeholder="Örn: Canlı yayınımıza hoş geldiniz...">
   </div>
 
@@ -71,44 +71,35 @@
     </div>
   </div>
 
-<script src="https://gstatic.com"></script>
-<script src="https://gstatic.com"></script>
 <script>
-  const firebaseConfig = {
-    apiKey: "AIzaSyC6Hpja9yBFfR3zCHVAkkAJMAdEFuuGjQA",
-    authDomain: "https://firebaseapp.com",
-    databaseURL: "https://firebaseio.com",
-    projectId: "test-212bf",
-    storageBucket: "test-212bf.firebasestorage.app",
-    messagingSenderId: "239367619231",
-    appId: "1:239367619231:web:1bd82f2da58142d8e158aa"
-  };
-
-  firebase.initializeApp(firebaseConfig);
-  const db = firebase.database();
+  const DB_URL = "https://firebaseio.com";
   const statusBar = document.getElementById('status-bar');
 
-  db.ref('yayin').once('value').then(snap => {
-    statusBar.innerText = "Durum: Veritabanına başarıyla bağlandı ✔";
-    statusBar.style.color = "#4cd137";
-    const d = snap.val();
-    if (!d) return;
-    if (d.playlist) document.getElementById('playlistInput').value = d.playlist.join('\n');
-    if (d.logo) document.getElementById('logoUrl').value = d.logo;
-    if (d.logoKonum) document.getElementById('logoKonum').value = d.logoKonum;
-    if (d.logoBoyut) document.getElementById('logoBoyut').value = d.logoBoyut;
-    if (d.reklamUrl) document.getElementById('reklamUrl').value = d.reklamUrl;
-    if (d.altyazi) document.getElementById('altyazi').value = d.altyazi;
-  }).catch(err => {
-    statusBar.innerText = "Bağlantı Hatası: " + err.message;
-    statusBar.style.color = "#ff4d4d";
-  });
+  async function verileriYukle() {
+    try {
+      const res = await fetch(DB_URL);
+      if (!res.ok) throw new Error("HTTP Hatası: " + res.status);
+      const d = await res.json();
+      statusBar.innerText = "Durum: Veritabanına başarıyla bağlandı ✔";
+      statusBar.style.color = "#4cd137";
+      if (!d) return;
+      if (d.playlist) document.getElementById('playlistInput').value = d.playlist.join('\n');
+      if (d.logo) document.getElementById('logoUrl').value = d.logo;
+      if (d.logoKonum) document.getElementById('logoKonum').value = d.logoKonum;
+      if (d.logoBoyut) document.getElementById('logoBoyut').value = d.logoBoyut;
+      if (d.reklamUrl) document.getElementById('reklamUrl').value = d.reklamUrl;
+      if (d.altyazi) document.getElementById('altyazi').value = d.altyazi;
+    } catch (err) {
+      statusBar.innerText = "Bağlantı Hatası: " + err.message;
+      statusBar.style.color = "#ff4d4d";
+    }
+  }
 
-  function yayiniGuncelle() {
+  async function yayiniGuncelle() {
     const satirlar = document.getElementById('playlistInput').value
       .split('\n').map(s => s.trim()).filter(s => s !== "");
 
-    db.ref('yayin').update({
+    const payload = {
       playlist: satirlar,
       logo: document.getElementById('logoUrl').value.trim(),
       logoKonum: document.getElementById('logoKonum').value,
@@ -117,25 +108,42 @@
       altyazi: document.getElementById('altyazi').value,
       baslangicZamani: Date.now(),
       reklamAktif: false
-    })
-    .then(() => {
+    };
+
+    try {
+      const res = await fetch(DB_URL, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error("Yazma izni reddedildi (Rules kontrol et) - Kod: " + res.status);
       statusBar.innerText = "Durum: Yayın güncellendi ve canlıya verildi! (" + new Date().toLocaleTimeString() + ")";
+      statusBar.style.color = "#4cd137";
       alert("BAŞARILI! Yayın güncellendi.");
-    })
-    .catch(err => alert("YAZMA HATASI: " + err.message));
+    } catch (err) {
+      alert("HATA: " + err.message);
+    }
   }
 
-  function reklamAcKapat(durum) {
-    db.ref('yayin').update({
-      reklamUrl: document.getElementById('reklamUrl').value.trim(),
-      reklamAktif: durum
-    })
-    .then(() => {
+  async function reklamAcKapat(durum) {
+    try {
+      const res = await fetch(DB_URL, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reklamUrl: document.getElementById('reklamUrl').value.trim(),
+          reklamAktif: durum
+        })
+      });
+      if (!res.ok) throw new Error("Hata Kodu: " + res.status);
       statusBar.innerText = durum ? "Durum: 🔴 ŞU AN REKLAM YAYINLANIYOR" : "Durum: 🟢 ANA YAYINA DÖNÜLDÜ";
       alert(durum ? "Reklam yayına verildi!" : "Ana yayına dönüldü!");
-    })
-    .catch(err => alert("HATA: " + err.message));
+    } catch (err) {
+      alert("HATA: " + err.message);
+    }
   }
+
+  verileriYukle();
 </script>
 </body>
 </html>
