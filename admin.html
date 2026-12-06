@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>TV Kontrol Paneli</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #121212; color: #fff; padding: 20px; max-width: 600px; margin: auto; }
+    .box { background: #1e1e1e; padding: 20px; border-radius: 8px; }
+    input { width: 100%; padding: 10px; margin: 8px 0 15px 0; border-radius: 4px; border: 1px solid #333; background: #2c2c2c; color: #fff; }
+    button { padding: 12px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 8px; }
+    .btn-green { background: #28a745; color: white; }
+    .btn-red { background: #dc3545; color: white; }
+    .btn-blue { background: #007bff; color: white; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Canlı Yayın Kontrol Merkezi</h2>
+    <label>Kanal Logosu Linki (PNG):</label>
+    <input type="text" id="logoUrl" placeholder="https://archive.org">
+
+    <label>Ana Yayın Video Linki (MP4):</label>
+    <input type="text" id="videoUrl" placeholder="https://archive.org">
+
+    <label>Reklam Video Linki (MP4):</label>
+    <input type="text" id="reklamUrl" placeholder="https://archive.org">
+
+    <label>Alt Kayan Yazı:</label>
+    <input type="text" id="altyazi" placeholder="İyi seyirler...">
+
+    <button class="btn-green" onclick="yayiniGuncelle()">YAYINI BAŞLAT / GÜNCELLE</button>
+    <button class="btn-red" onclick="reklamAcKapat(true)">🔴 REKLAMA GİR</button>
+    <button class="btn-blue" onclick="reklamAcKapat(false)">🟢 REKLAMDAN ÇIK</button>
+  </div>
+
+<script src="https://gstatic.com"></script>
+<script src="https://gstatic.com"></script>
+<script>
+  // BURAYA KENDİ FIREBASE CONFIG KODUNU YAPIŞTIR
+  const firebaseConfig = {
+    apiKey: "BURAYA_YAZ",
+    authDomain: "BURAYA_YAZ",
+    databaseURL: "BURAYA_YAZ",
+    projectId: "BURAYA_YAZ",
+    storageBucket: "BURAYA_YAZ",
+    messagingSenderId: "BURAYA_YAZ",
+    appId: "BURAYA_YAZ"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  db.ref('yayin').once('value').then(snap => {
+    const d = snap.val();
+    if (!d) return;
+    document.getElementById('logoUrl').value = d.logo || '';
+    document.getElementById('videoUrl').value = d.videoUrl || '';
+    document.getElementById('reklamUrl').value = d.reklamUrl || '';
+    document.getElementById('altyazi').value = d.altyazi || '';
+  });
+
+  function yayiniGuncelle() {
+    db.ref('yayin').update({
+      logo: document.getElementById('logoUrl').value,
+      videoUrl: document.getElementById('videoUrl').value,
+      reklamUrl: document.getElementById('reklamUrl').value,
+      altyazi: document.getElementById('altyazi').value,
+      baslangicZamani: Date.now(),
+      reklamAktif: false
+    }).then(() => alert("Yayın güncellendi!"));
+  }
+
+  function reklamAcKapat(durum) {
+    db.ref('yayin').update({
+      reklamUrl: document.getElementById('reklamUrl').value,
+      reklamAktif: durum
+    }).then(() => alert(durum ? "Reklam başladı!" : "Yayına dönüldü!"));
+  }
+</script>
+</body>
+</html>
