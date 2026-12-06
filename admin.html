@@ -2,35 +2,73 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
-  <title>TV Kontrol Paneli</title>
+  <title>TV Reji Kontrol Merkezi</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #121212; color: #fff; padding: 20px; max-width: 600px; margin: auto; }
-    .box { background: #1e1e1e; padding: 20px; border-radius: 8px; }
-    input { width: 100%; padding: 10px; margin: 8px 0 15px 0; border-radius: 4px; border: 1px solid #333; background: #2c2c2c; color: #fff; }
-    button { padding: 12px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 8px; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #0f0f0f; color: #fff; padding: 20px; max-width: 700px; margin: auto; }
+    .card { background: #1a1a1a; padding: 20px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #2a2a2a; }
+    h2, h3 { margin-top: 0; color: #f1f1f1; }
+    label { display: block; font-size: 13px; color: #aaa; margin-bottom: 5px; }
+    input, select, textarea {
+      width: 100%; padding: 10px; margin-bottom: 15px; border-radius: 6px;
+      border: 1px solid #333; background: #252525; color: #fff; font-size: 14px;
+    }
+    .row { display: flex; gap: 15px; }
+    .row > div { flex: 1; }
+    button {
+      padding: 13px; border: none; border-radius: 6px; cursor: pointer;
+      font-weight: bold; width: 100%; font-size: 15px; margin-top: 5px;
+    }
     .btn-green { background: #28a745; color: white; }
     .btn-red { background: #dc3545; color: white; }
     .btn-blue { background: #007bff; color: white; }
+    #status-bar { padding: 10px; border-radius: 6px; background: #222; margin-bottom: 15px; font-size: 14px; text-align: center; }
   </style>
 </head>
 <body>
-  <div class="box">
-    <h2>Canlı Yayın Kontrol Merkezi</h2>
-    <label>Kanal Logosu Linki (PNG):</label>
+
+  <div id="status-bar">Durum: Veritabanına bağlanılıyor...</div>
+
+  <div class="card">
+    <h3>1. Yayın Akışı (Playlist)</h3>
+    <label>Video Linkleri (Her satıra bir tane .mp4 linki yazın, sırayla oynar):</label>
+    <textarea id="playlistInput" rows="4">https://archive.org</textarea>
+    
+    <label>Alt Kayan Duyuru Bandı (KJ - Boş bırakılırsa gizlenir):</label>
+    <input type="text" id="altyazi" placeholder="Örn: Canlı yayınımıza hoş geldiniz...">
+  </div>
+
+  <div class="card">
+    <h3>2. Kanal Logosu Ayarları</h3>
+    <label>Logo Resim Linki (PNG):</label>
     <input type="text" id="logoUrl" placeholder="https://archive.org">
+    
+    <div class="row">
+      <div>
+        <label>Logo Konumu:</label>
+        <select id="logoKonum">
+          <option value="pos-tr">Sağ Üst</option>
+          <option value="pos-tl">Sol Üst</option>
+          <option value="pos-br">Sağ Alt</option>
+          <option value="pos-bl">Sol Alt</option>
+        </select>
+      </div>
+      <div>
+        <label>Logo Genişliği (Piksel):</label>
+        <input type="number" id="logoBoyut" value="110" min="30" max="400">
+      </div>
+    </div>
+  </div>
 
-    <label>Ana Yayın Video Linki (MP4):</label>
-    <input type="text" id="videoUrl" value="https://archive.org">
-
+  <div class="card">
+    <h3>3. Canlı Reji ve Reklam Kontrolü</h3>
     <label>Reklam Video Linki (MP4):</label>
     <input type="text" id="reklamUrl" placeholder="https://archive.org">
 
-    <label>Alt Kayan Yazı:</label>
-    <input type="text" id="altyazi" placeholder="İyi seyirler...">
-
-    <button class="btn-green" onclick="yayiniGuncelle()">YAYINI BAŞLAT / GÜNCELLE</button>
-    <button class="btn-red" onclick="reklamAcKapat(true)">🔴 REKLAMA GİR</button>
-    <button class="btn-blue" onclick="reklamAcKapat(false)">🟢 REKLAMDAN ÇIK</button>
+    <button class="btn-green" onclick="yayiniGuncelle()">✅ YAYINI BAŞLAT / TÜM AYARLARI KAYDET</button>
+    <div class="row" style="margin-top:10px;">
+      <div><button class="btn-red" onclick="reklamAcKapat(true)">🔴 ANLIK REKLAMA GİR</button></div>
+      <div><button class="btn-blue" onclick="reklamAcKapat(false)">🟢 REKLAMDAN ÇIK</button></div>
+    </div>
   </div>
 
 <script src="https://gstatic.com"></script>
@@ -46,35 +84,56 @@
     appId: "1:239367619231:web:1bd82f2da58142d8e158aa"
   };
 
-  
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  const statusBar = document.getElementById('status-bar');
+
   db.ref('yayin').once('value').then(snap => {
+    statusBar.innerText = "Durum: Veritabanına başarıyla bağlandı ✔";
+    statusBar.style.color = "#4cd137";
     const d = snap.val();
     if (!d) return;
+    if (d.playlist) document.getElementById('playlistInput').value = d.playlist.join('\n');
     if (d.logo) document.getElementById('logoUrl').value = d.logo;
-    if (d.videoUrl) document.getElementById('videoUrl').value = d.videoUrl;
+    if (d.logoKonum) document.getElementById('logoKonum').value = d.logoKonum;
+    if (d.logoBoyut) document.getElementById('logoBoyut').value = d.logoBoyut;
     if (d.reklamUrl) document.getElementById('reklamUrl').value = d.reklamUrl;
     if (d.altyazi) document.getElementById('altyazi').value = d.altyazi;
-  }).catch(err => alert("Veritabanı Okuma Hatası: " + err.message));
+  }).catch(err => {
+    statusBar.innerText = "Bağlantı Hatası: " + err.message;
+    statusBar.style.color = "#ff4d4d";
+  });
 
   function yayiniGuncelle() {
+    const satirlar = document.getElementById('playlistInput').value
+      .split('\n').map(s => s.trim()).filter(s => s !== "");
+
     db.ref('yayin').update({
-      logo: document.getElementById('logoUrl').value,
-      videoUrl: document.getElementById('videoUrl').value,
-      reklamUrl: document.getElementById('reklamUrl').value,
+      playlist: satirlar,
+      logo: document.getElementById('logoUrl').value.trim(),
+      logoKonum: document.getElementById('logoKonum').value,
+      logoBoyut: parseInt(document.getElementById('logoBoyut').value) || 110,
+      reklamUrl: document.getElementById('reklamUrl').value.trim(),
       altyazi: document.getElementById('altyazi').value,
       baslangicZamani: Date.now(),
       reklamAktif: false
     })
-    .then(() => alert("BAŞARILI! Yayın güncellendi!"))
+    .then(() => {
+      statusBar.innerText = "Durum: Yayın güncellendi ve canlıya verildi! (" + new Date().toLocaleTimeString() + ")";
+      alert("BAŞARILI! Yayın güncellendi.");
+    })
     .catch(err => alert("YAZMA HATASI: " + err.message));
   }
 
   function reklamAcKapat(durum) {
     db.ref('yayin').update({
-      reklamUrl: document.getElementById('reklamUrl').value,
+      reklamUrl: document.getElementById('reklamUrl').value.trim(),
       reklamAktif: durum
     })
-    .then(() => alert(durum ? "Reklam başladı!" : "Yayına dönüldü!"))
+    .then(() => {
+      statusBar.innerText = durum ? "Durum: 🔴 ŞU AN REKLAM YAYINLANIYOR" : "Durum: 🟢 ANA YAYINA DÖNÜLDÜ";
+      alert(durum ? "Reklam yayına verildi!" : "Ana yayına dönüldü!");
+    })
     .catch(err => alert("HATA: " + err.message));
   }
 </script>
