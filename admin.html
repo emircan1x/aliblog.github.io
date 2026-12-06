@@ -2,80 +2,81 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
-  <title>TV Kontrol Paneli</title>
+  <title>Canlı TV Yayını</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #121212; color: #fff; padding: 20px; max-width: 600px; margin: auto; }
-    .box { background: #1e1e1e; padding: 20px; border-radius: 8px; }
-    input { width: 100%; padding: 10px; margin: 8px 0 15px 0; border-radius: 4px; border: 1px solid #333; background: #2c2c2c; color: #fff; }
-    button { padding: 12px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 8px; }
-    .btn-green { background: #28a745; color: white; }
-    .btn-red { background: #dc3545; color: white; }
-    .btn-blue { background: #007bff; color: white; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #000; overflow: hidden; font-family: Arial, sans-serif; }
+    #tv-container { position: relative; width: 100vw; height: 100vh; }
+    video { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+    #channel-logo { position: absolute; top: 25px; right: 35px; width: 110px; opacity: 0.85; z-index: 10; pointer-events: none; }
+    #start-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.85); display: flex; justify-content: center; align-items: center; z-index: 20; cursor: pointer; }
+    #start-btn { padding: 15px 35px; font-size: 20px; background: #e50914; color: white; border: none; border-radius: 5px; cursor: pointer; }
+    #ticker { position: absolute; bottom: 0; width: 100%; background: rgba(200, 0, 0, 0.85); color: white; padding: 8px 0; font-size: 16px; font-weight: bold; display: none; z-index: 15; }
   </style>
 </head>
 <body>
-  <div class="box">
-    <h2>Canlı Yayın Kontrol Merkezi</h2>
-    <label>Kanal Logosu Linki (PNG):</label>
-    <input type="text" id="logoUrl" placeholder="https://archive.org">
-
-    <label>Ana Yayın Video Linki (MP4):</label>
-    <input type="text" id="videoUrl" placeholder="https://archive.org">
-
-    <label>Reklam Video Linki (MP4):</label>
-    <input type="text" id="reklamUrl" placeholder="https://archive.org">
-
-    <label>Alt Kayan Yazı:</label>
-    <input type="text" id="altyazi" placeholder="İyi seyirler...">
-
-    <button class="btn-green" onclick="yayiniGuncelle()">YAYINI BAŞLAT / GÜNCELLE</button>
-    <button class="btn-red" onclick="reklamAcKapat(true)">🔴 REKLAMA GİR</button>
-    <button class="btn-blue" onclick="reklamAcKapat(false)">🟢 REKLAMDAN ÇIK</button>
+<div id="tv-container">
+  <div id="start-overlay" onclick="startTV()">
+    <button id="start-btn">▶ YAYINI İZLE (SESİ AÇ)</button>
   </div>
+  <img id="channel-logo" src="" alt="">
+  <video id="tv-player" playsinline></video>
+  <marquee id="ticker"></marquee>
+</div>
 
 <script src="https://gstatic.com"></script>
 <script src="https://gstatic.com"></script>
 <script>
-  // BURAYA KENDİ FIREBASE CONFIG KODUNU YAPIŞTIR
   const firebaseConfig = {
-    apiKey: "BURAYA_YAZ",
-    authDomain: "BURAYA_YAZ",
-    databaseURL: "BURAYA_YAZ",
-    projectId: "BURAYA_YAZ",
-    storageBucket: "BURAYA_YAZ",
-    messagingSenderId: "BURAYA_YAZ",
-    appId: "BURAYA_YAZ"
+    apiKey: "AIzaSyC6Hpja9yBFfR3zCHVAkkAJMAdEFuuGjQA",
+    authDomain: "test-212bf.firebaseapp.com",
+    databaseURL: "https://test-212bf-default-rtdb.firebaseio.com",
+    projectId: "test-212bf",
+    storageBucket: "test-212bf.firebasestorage.app",
+    messagingSenderId: "239367619231",
+    appId: "1:239367619231:web:1bd82f2da58142d8e158aa"
   };
 
   firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
+  const player = document.getElementById('tv-player');
+  const logoImg = document.getElementById('channel-logo');
+  const tickerEl = document.getElementById('ticker');
+  let started = false;
+  let currentUrl = "";
 
-  db.ref('yayin').once('value').then(snap => {
-    const d = snap.val();
-    if (!d) return;
-    document.getElementById('logoUrl').value = d.logo || '';
-    document.getElementById('videoUrl').value = d.videoUrl || '';
-    document.getElementById('reklamUrl').value = d.reklamUrl || '';
-    document.getElementById('altyazi').value = d.altyazi || '';
+  function startTV() {
+    started = true;
+    document.getElementById('start-overlay').style.display = 'none';
+    player.muted = false;
+    player.play();
+  }
+
+  db.ref('yayin').on('value', (snapshot) => {
+    const data = snapshot.val();
+    if (!data) return;
+
+    logoImg.src = data.logo || "";
+    logoImg.style.display = data.logo ? 'block' : 'none';
+
+    if (data.altyazi && data.altyazi.trim() !== "") {
+      tickerEl.innerText = data.altyazi;
+      tickerEl.style.display = 'block';
+    } else {
+      tickerEl.style.display = 'none';
+    }
+
+    const aktifVideo = data.reklamAktif ? data.reklamUrl : data.videoUrl;
+    if (aktifVideo && aktifVideo !== currentUrl) {
+      currentUrl = aktifVideo;
+      player.src = aktifVideo;
+      if (!data.reklamAktif && data.baslangicZamani) {
+        const gecenSaniye = Math.floor((Date.now() - data.baslangicZamani) / 1000);
+        if (gecenSaniye > 0) player.currentTime = gecenSaniye;
+      }
+      if (started) player.play();
+    }
   });
-
-  function yayiniGuncelle() {
-    db.ref('yayin').update({
-      logo: document.getElementById('logoUrl').value,
-      videoUrl: document.getElementById('videoUrl').value,
-      reklamUrl: document.getElementById('reklamUrl').value,
-      altyazi: document.getElementById('altyazi').value,
-      baslangicZamani: Date.now(),
-      reklamAktif: false
-    }).then(() => alert("Yayın güncellendi!"));
-  }
-
-  function reklamAcKapat(durum) {
-    db.ref('yayin').update({
-      reklamUrl: document.getElementById('reklamUrl').value,
-      reklamAktif: durum
-    }).then(() => alert(durum ? "Reklam başladı!" : "Yayına dönüldü!"));
-  }
 </script>
 </body>
 </html>
