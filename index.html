@@ -51,21 +51,8 @@
   <marquee id="ticker" scrollamount="6"></marquee>
 </div>
 
-<script src="https://gstatic.com"></script>
-<script src="https://gstatic.com"></script>
 <script>
-  const firebaseConfig = {
-    apiKey: "AIzaSyC6Hpja9yBFfR3zCHVAkkAJMAdEFuuGjQA",
-    authDomain: "https://firebaseapp.com",
-    databaseURL: "https://firebaseio.com",
-    projectId: "test-212bf",
-    storageBucket: "test-212bf.firebasestorage.app",
-    messagingSenderId: "239367619231",
-    appId: "1:239367619231:web:1bd82f2da58142d8e158aa"
-  };
-
-  firebase.initializeApp(firebaseConfig);
-  const db = firebase.database();
+  const DB_URL = "https://firebaseio.com";
   const player = document.getElementById('tv-player');
   const logoImg = document.getElementById('channel-logo');
   const tickerEl = document.getElementById('ticker');
@@ -95,50 +82,58 @@
     }
   });
 
-  db.ref('yayin').on('value', (snapshot) => {
-    const data = snapshot.val();
-    if (!data) return;
+  async function yayiniKontrolEt() {
+    try {
+      const res = await fetch(DB_URL);
+      const data = await res.json();
+      if (!data) return;
 
-    if (data.logo) {
-      logoImg.src = data.logo;
-      logoImg.style.width = (data.logoBoyut || 110) + "px";
-      logoImg.className = data.logoKonum || "pos-tr";
-      logoImg.style.display = 'block';
-    } else {
-      logoImg.style.display = 'none';
-    }
-
-    if (data.altyazi && data.altyazi.trim() !== "") {
-      tickerEl.innerText = data.altyazi;
-      tickerEl.style.display = 'block';
-    } else {
-      tickerEl.style.display = 'none';
-    }
-
-    if (data.reklamAktif && data.reklamUrl) {
-      if (currentUrl !== data.reklamUrl) {
-        currentUrl = data.reklamUrl;
-        player.src = data.reklamUrl;
-        if (started) player.play();
+      if (data.logo) {
+        logoImg.src = data.logo;
+        logoImg.style.width = (data.logoBoyut || 110) + "px";
+        logoImg.className = data.logoKonum || "pos-tr";
+        logoImg.style.display = 'block';
+      } else {
+        logoImg.style.display = 'none';
       }
-      return;
-    }
 
-    if (data.playlist && data.playlist.length > 0) {
-      playlist = data.playlist;
-      const hedefVideo = playlist[0];
-      if (currentUrl !== hedefVideo) {
-        currentUrl = hedefVideo;
-        currentIndex = 0;
-        player.src = hedefVideo;
-        if (data.baslangicZamani) {
-          const gecenSaniye = Math.floor((Date.now() - data.baslangicZamani) / 1000);
-          if (gecenSaniye > 0) player.currentTime = gecenSaniye;
+      if (data.altyazi && data.altyazi.trim() !== "") {
+        tickerEl.innerText = data.altyazi;
+        tickerEl.style.display = 'block';
+      } else {
+        tickerEl.style.display = 'none';
+      }
+
+      if (data.reklamAktif && data.reklamUrl) {
+        if (currentUrl !== data.reklamUrl) {
+          currentUrl = data.reklamUrl;
+          player.src = data.reklamUrl;
+          if (started) player.play();
         }
-        if (started) player.play();
+        return;
       }
+
+      if (data.playlist && data.playlist.length > 0) {
+        playlist = data.playlist;
+        const hedefVideo = playlist[0];
+        if (currentUrl !== hedefVideo) {
+          currentUrl = hedefVideo;
+          currentIndex = 0;
+          player.src = hedefVideo;
+          if (data.baslangicZamani) {
+            const gecenSaniye = Math.floor((Date.now() - data.baslangicZamani) / 1000);
+            if (gecenSaniye > 0) player.currentTime = gecenSaniye;
+          }
+          if (started) player.play();
+        }
+      }
+    } catch (e) {
+      console.error("Bağlantı hatası:", e);
     }
-  });
+  }
+
+  yayiniKontrolEt();
+  setInterval(yayiniKontrolEt, 3000);
 </script>
 </body>
 </html>
