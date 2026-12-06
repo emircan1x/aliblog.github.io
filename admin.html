@@ -20,7 +20,7 @@
     <input type="text" id="logoUrl" placeholder="https://archive.org">
 
     <label>Ana Yayın Video Linki (MP4):</label>
-    <input type="text" id="videoUrl" placeholder="https://archive.org">
+    <input type="text" id="videoUrl" value="https://archive.org">
 
     <label>Reklam Video Linki (MP4):</label>
     <input type="text" id="reklamUrl" placeholder="https://archive.org">
@@ -52,11 +52,11 @@
   db.ref('yayin').once('value').then(snap => {
     const d = snap.val();
     if (!d) return;
-    document.getElementById('logoUrl').value = d.logo || '';
-    document.getElementById('videoUrl').value = d.videoUrl || '';
-    document.getElementById('reklamUrl').value = d.reklamUrl || '';
-    document.getElementById('altyazi').value = d.altyazi || '';
-  });
+    if (d.logo) document.getElementById('logoUrl').value = d.logo;
+    if (d.videoUrl) document.getElementById('videoUrl').value = d.videoUrl;
+    if (d.reklamUrl) document.getElementById('reklamUrl').value = d.reklamUrl;
+    if (d.altyazi) document.getElementById('altyazi').value = d.altyazi;
+  }).catch(err => alert("Veritabanı Okuma Hatası: " + err.message));
 
   function yayiniGuncelle() {
     db.ref('yayin').update({
@@ -66,14 +66,18 @@
       altyazi: document.getElementById('altyazi').value,
       baslangicZamani: Date.now(),
       reklamAktif: false
-    }).then(() => alert("Yayın güncellendi!"));
+    })
+    .then(() => alert("BAŞARILI! Yayın güncellendi!"))
+    .catch(err => alert("YAZMA HATASI: " + err.message));
   }
 
   function reklamAcKapat(durum) {
     db.ref('yayin').update({
       reklamUrl: document.getElementById('reklamUrl').value,
       reklamAktif: durum
-    }).then(() => alert(durum ? "Reklam başladı!" : "Yayına dönüldü!"));
+    })
+    .then(() => alert(durum ? "Reklam başladı!" : "Yayına dönüldü!"))
+    .catch(err => alert("HATA: " + err.message));
   }
 </script>
 </body>
