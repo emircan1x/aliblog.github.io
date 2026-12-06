@@ -46,9 +46,7 @@
     appId: "1:239367619231:web:1bd82f2da58142d8e158aa"
   };
 
-  firebase.initializeApp(firebaseConfig);
-  const db = firebase.database();
-
+  
   db.ref('yayin').once('value').then(snap => {
     const d = snap.val();
     if (!d) return;
